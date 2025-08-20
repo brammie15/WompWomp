@@ -4,7 +4,7 @@ macro(LinkVkBootstrap TARGET ACCESS)
     FetchContent_Declare(
             vkBootstrap
             GIT_REPOSITORY https://github.com/charles-lunarg/vk-bootstrap
-            GIT_TAG v1.4.315
+            GIT_TAG v1.4.325
     )
 
     FetchContent_MakeAvailable(vkBootstrap)

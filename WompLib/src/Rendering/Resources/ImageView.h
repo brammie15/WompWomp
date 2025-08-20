@@ -10,6 +10,7 @@ namespace womp {
         ~ImageView();
 
         [[nodiscard]] VkImageView getHandle() const { return m_view; }
+        void SetName(const std::string& name) const;
 
     private:
         Device& m_device;

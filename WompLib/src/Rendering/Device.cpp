@@ -4,7 +4,7 @@
 
 #define VMA_IMPLEMENTATION
 #include <fstream>
-#include <vma/vk_mem_alloc.h>
+#include <vk_mem_alloc.h>
 
 #include "DebugLabel.h"
 
@@ -189,7 +189,7 @@ void womp::Device::CreateDevice() {
     //     throw std::runtime_error("Failed to load VK_KHR_dynamic_rendering function pointers.");
     // }
 
-    DebugLabel::Init(m_device);
+    DebugLabel::Init(this);
 }
 
 void womp::Device::CreateVma() {

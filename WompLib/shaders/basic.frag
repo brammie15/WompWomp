@@ -12,7 +12,7 @@ void main() {
     outColor = texture(texSampler, flippedUV);
 
     // Debug fallback: Uncomment for magenta if sampling fails visibly
-    // outColor = vec4(1.0f, 0.0f, 1.0f, 1.0f);
+//     outColor = vec4(1.0f, 0.0f, 1.0f, 1.0f);
 
     // Optional debug: red overlay if texture alpha is zero
     // if (outColor.a == 0.0) {

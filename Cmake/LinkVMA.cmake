@@ -4,7 +4,7 @@ macro(LinkVma TARGET ACCESS)
     FetchContent_Declare(
             vma
             GIT_REPOSITORY https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator.git
-            GIT_TAG v3.2.1
+            GIT_TAG v3.3.0
     )
 
     FetchContent_GetProperties(vma)
@@ -13,5 +13,6 @@ macro(LinkVma TARGET ACCESS)
         FetchContent_MakeAvailable(vma)
     endif()
 
-    target_include_directories(${TARGET} ${ACCESS} ${vma_SOURCE_DIR})
+    #    target_include_directories(${TARGET} ${ACCESS} ${vma_SOURCE_DIR} ${vma_INCLUDE_DIR})
+    target_link_libraries(${TARGET} ${ACCESS} GPUOpen::VulkanMemoryAllocator)
 endmacro()

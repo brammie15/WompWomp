@@ -9,7 +9,7 @@
 #define VMA_DEBUG_MARGIN 16             // Adds margin before/after allocations
 #define VMA_DEBUG_DETECT_CORRUPTION 1   // Detects buffer overruns/underruns
 
-#include <vma/vk_mem_alloc.h>
+#include <vk_mem_alloc.h>
 
 namespace womp {
 

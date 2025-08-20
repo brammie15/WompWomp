@@ -17,14 +17,16 @@ layout(push_constant) uniform PushConstants {
 layout(location = 0) out vec2 fragTexCoord;
 
 void main() {
-    vec2 localPos = inPosition.xy * push.dstRect.zw;
+//    vec2 localPos = inPosition.xy * push.dstRect.zw;
+    vec2 localPos = inPosition.xy * push.dstRect.zw; // [0,1] * size
+    vec2 screenPos = push.dstRect.xy + localPos;
 
     float c = cos(push.rotation);
     float s = sin(push.rotation);
     mat2 rot = mat2(c, -s, s, c);
     vec2 rotatedPos = rot * localPos;
 
-    vec2 screenPos = push.dstRect.xy + rotatedPos;
+//    vec2 screenPos = push.dstRect.xy + rotatedPos;
 
     // Normalize to NDC
     vec2 clipPos = (screenPos / ubo.screenSize) * 2.0 - 1.0;

@@ -24,6 +24,8 @@ set(SOURCE_FILES
 
         ${SRC_DIR}/Rendering/DebugLabel.h ${SRC_DIR}/Rendering/DebugLabel.cpp
 
+        ${SRC_DIR}/Rendering/Text/Font.h ${SRC_DIR}/Rendering/Text/Font.cpp
+
         ${SRC_DIR}/Descriptors/DescriptorPool.h ${SRC_DIR}/Descriptors/DescriptorPool.cpp
         ${SRC_DIR}/Descriptors/DescriptorSetLayout.h ${SRC_DIR}/Descriptors/DescriptorSetLayout.cpp
         ${SRC_DIR}/Descriptors/DescriptorWriter.h ${SRC_DIR}/Descriptors/DescriptorWriter.cpp
@@ -49,13 +51,16 @@ include(${CMAKE_SOURCE_DIR}/Cmake/LinkVkBootstrap.cmake)
 LinkVkBootstrap(${LIBRARY_NAME} PUBLIC)
 
 include(${CMAKE_SOURCE_DIR}/Cmake/LinkVMA.cmake)
-LinkVma(${LIBRARY_NAME} PRIVATE)
+LinkVma(${LIBRARY_NAME} PUBLIC)
 
 include(${CMAKE_SOURCE_DIR}/Cmake/LinkGLFW.cmake)
 LinkGLFW(${LIBRARY_NAME} PUBLIC)
 
 include(${CMAKE_SOURCE_DIR}/Cmake/LinkGLM.cmake)
 LinkGLM(${LIBRARY_NAME} PUBLIC)
+
+include(${CMAKE_SOURCE_DIR}/Cmake/LinkFreeType.cmake)
+LinkFreeType(${LIBRARY_NAME} PUBLIC)
 
 
 # === Shader Compilation ===

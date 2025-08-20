@@ -6,6 +6,8 @@
 #include "Rendering/Device.h"
 
 namespace womp {
+    class Image;
+
     class Buffer {
     public:
         explicit Buffer(Device& deviceRef, VkDeviceSize size, VkBufferUsageFlags usageFlags, VmaMemoryUsage memoryUsage, bool mappable = false);
@@ -25,7 +27,12 @@ namespace womp {
         [[nodiscard]] VmaAllocationInfo GetAllocationInfo() const { return m_allocationInfo; }
         [[nodiscard]] size_t GetSize() const { return m_size; }
         [[nodiscard]] bool isMapped() const { return m_data != nullptr; }
+
         void copyToBuffer(Buffer* dstBuffer, uint32_t size);
+        void copyToImage(Image& dstImage, VkExtent2D size) const;
+        void copyToImage(VkCommandBuffer commandBuffer, Image& dstImage, VkExtent2D size) const;
+
+        void SetName(const std::string& name) const;
 
     private:
         void createBuffer(VkDeviceSize size, VkBufferUsageFlags usageFlags, VmaMemoryUsage memoryUsage, bool mappable);

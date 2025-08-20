@@ -172,6 +172,10 @@ bool womp::Image::HasDepth() const {
     }
 }
 
+void womp::Image::setName(const std::string& name) {
+    DebugLabel::NameImage(m_image, name);
+}
+
 void womp::Image::createImage(VkExtent2D size, uint32_t miplevels, VkFormat format, VkImageUsageFlags usage, VmaMemoryUsage memoryUsage) {
     VkImageCreateInfo imageInfo{};
     imageInfo.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;

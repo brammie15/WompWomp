@@ -4,6 +4,8 @@ set(SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src)
 set(SOURCE_FILES
     ${SRC_DIR}/main.cpp
     ${SRC_DIR}/App.h  ${SRC_DIR}/App.cpp
+
+    ${SRC_DIR}/DeltaTime.h ${SRC_DIR}/DeltaTime.cpp
 )
 
 add_executable(TestBed ${SOURCE_FILES})

@@ -7,9 +7,12 @@
 
 #include <glm/vec4.hpp>
 
+#include "Device.h"
+#include "vk_mem_alloc.h"
+
 class DebugLabel {
 public:
-    static void Init(VkDevice device);
+    static void Init(womp::Device* device);
 
     static bool IsAvailable();
 
@@ -39,11 +42,13 @@ public:
 
     static void NameCommandBuffer(VkCommandBuffer cmdBuffer, const std::string& name);
 
+    static void NameAllocation(VmaAllocation vma_allocation, const std::string& name);
+
 private:
     static inline PFN_vkCmdBeginDebugUtilsLabelEXT vkCmdBeginDebugUtilsLabelEXT = nullptr;
     static inline PFN_vkCmdEndDebugUtilsLabelEXT vkCmdEndDebugUtilsLabelEXT = nullptr;
     static inline PFN_vkSetDebugUtilsObjectNameEXT vkSetDebugUtilsObjectNameEXT = nullptr;
-    static inline VkDevice s_device = VK_NULL_HANDLE;
+    static inline womp::Device* s_device = nullptr;
     static inline std::once_flag initFlag;
 };
 

@@ -38,11 +38,13 @@ namespace womp {
         void TransitionImageLayout(VkCommandBuffer commandBuffer, VkImageLayout newLayout, VkPipelineStageFlags srcStageMask, VkPipelineStageFlags dstStageMask);
 
         VkDescriptorImageInfo descriptorInfo();
-        void copyToBuffer(Buffer& buffer, VkExtent2D size) const;
 
+        void copyToBuffer(Buffer& buffer, VkExtent2D size) const;
 
         [[nodiscard]] bool HasStencil() const;
         [[nodiscard]] bool HasDepth() const;
+
+        void setName(const std::string& name);
 
     private:
         void createImage(VkExtent2D size, uint32_t miplevels, VkFormat format, VkImageUsageFlags usage, VmaMemoryUsage memoryUsage);

@@ -2,6 +2,8 @@
 
 #include <stdexcept>
 
+#include "Rendering/DebugLabel.h"
+
 womp::Sampler::Sampler(Device& device, VkFilter filter, VkSamplerAddressMode addressMode, uint32_t mipLevels)
     : m_device(device) {
     VkSamplerCreateInfo samplerInfo{};
@@ -31,4 +33,8 @@ womp::Sampler::~Sampler() {
     if (m_sampler) {
         vkDestroySampler(m_device.GetVkDevice(), m_sampler, nullptr);
     }
+}
+
+void womp::Sampler::SetName(const std::string& name) const {
+    DebugLabel::SetObjectName(reinterpret_cast<uint64_t>(m_sampler), VK_OBJECT_TYPE_SAMPLER, name);
 }

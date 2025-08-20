@@ -12,6 +12,7 @@ namespace womp {
         auto builder = swapchainBuilder
             .set_desired_extent(windowExtent.width, windowExtent.height)
             .set_desired_format(VkSurfaceFormatKHR{VK_FORMAT_B8G8R8A8_SRGB, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR})
+            // .set_desired_present_mode(VK_PRESENT_MODE_IMMEDIATE_KHR)
             .set_desired_present_mode(VK_PRESENT_MODE_MAILBOX_KHR)
             .add_image_usage_flags(VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT);
 
@@ -47,9 +48,11 @@ namespace womp {
 
         // Cleanup synchronization objects
         for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
-            vkDestroySemaphore(m_device.GetVkDevice(), m_renderFinishedSemaphores[i], nullptr);
             vkDestroySemaphore(m_device.GetVkDevice(), m_imageAvailableSemaphores[i], nullptr);
             vkDestroyFence(m_device.GetVkDevice(), m_inFlightFences[i], nullptr);
+        }
+        for (size_t i = 0; i < m_renderFinishedSemaphores.size(); i++) {
+            vkDestroySemaphore(m_device.GetVkDevice(), m_renderFinishedSemaphores[i], nullptr);
         }
 
         vkb::destroy_swapchain(m_swapchain);
@@ -106,7 +109,8 @@ namespace womp {
         submitInfo.commandBufferCount = 1;
         submitInfo.pCommandBuffers = buffers;
 
-        VkSemaphore signalSemaphores[] = {m_renderFinishedSemaphores[m_currentFrame]};
+        // VkSemaphore signalSemaphores[] = {m_renderFinishedSemaphores[m_currentFrame]};
+        VkSemaphore signalSemaphores[] = { m_renderFinishedSemaphores[*imageIndex] };
         submitInfo.signalSemaphoreCount = 1;
         submitInfo.pSignalSemaphores = signalSemaphores;
 
@@ -152,23 +156,33 @@ namespace womp {
     }
 
     void Swapchain::createSyncObjects() {
+        // m_imageAvailableSemaphores.resize(MAX_FRAMES_IN_FLIGHT);
+        // m_renderFinishedSemaphores.resize(MAX_FRAMES_IN_FLIGHT);
+        // m_inFlightFences.resize(MAX_FRAMES_IN_FLIGHT);
+        // m_imagesInFlight.resize(imageCount(), VK_NULL_HANDLE);
+
         m_imageAvailableSemaphores.resize(MAX_FRAMES_IN_FLIGHT);
-        m_renderFinishedSemaphores.resize(MAX_FRAMES_IN_FLIGHT);
         m_inFlightFences.resize(MAX_FRAMES_IN_FLIGHT);
+
+        m_renderFinishedSemaphores.resize(imageCount());
         m_imagesInFlight.resize(imageCount(), VK_NULL_HANDLE);
 
-        VkSemaphoreCreateInfo semaphoreInfo = {};
-        semaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-
-        VkFenceCreateInfo fenceInfo = {};
-        fenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+        VkSemaphoreCreateInfo semaphoreInfo{ VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
+        VkFenceCreateInfo fenceInfo{ VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
         fenceInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT;
 
+        // Per-frame objects
         for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
             if (vkCreateSemaphore(m_device.GetVkDevice(), &semaphoreInfo, nullptr, &m_imageAvailableSemaphores[i]) != VK_SUCCESS ||
-                vkCreateSemaphore(m_device.GetVkDevice(), &semaphoreInfo, nullptr, &m_renderFinishedSemaphores[i]) != VK_SUCCESS ||
                 vkCreateFence(m_device.GetVkDevice(), &fenceInfo, nullptr, &m_inFlightFences[i]) != VK_SUCCESS) {
-                throw std::runtime_error("failed to create synchronization objects for a frame!");
+                throw std::runtime_error("failed to create per-frame sync objects!");
+                }
+        }
+
+        // Per-image render-finished semaphores
+        for (size_t i = 0; i < imageCount(); i++) {
+            if (vkCreateSemaphore(m_device.GetVkDevice(), &semaphoreInfo, nullptr, &m_renderFinishedSemaphores[i]) != VK_SUCCESS) {
+                throw std::runtime_error("failed to create per-image render-finished semaphore!");
             }
         }
     }

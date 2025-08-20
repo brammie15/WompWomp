@@ -2,8 +2,10 @@
 
 #include <stdexcept>
 
+#include "Rendering/DebugLabel.h"
+
 namespace womp {
-    DescriptorPool::Builder& DescriptorPool::Builder::addPoolSize(VkDescriptorType descriptorType, uint32_t count) {
+     DescriptorPool::Builder& DescriptorPool::Builder::addPoolSize(VkDescriptorType descriptorType, uint32_t count) {
         m_poolSizes.push_back({descriptorType, count});
         return *this;
     }
@@ -18,11 +20,16 @@ namespace womp {
         return *this;
     }
 
-    std::unique_ptr<DescriptorPool> DescriptorPool::Builder::build() const {
-        return std::make_unique<DescriptorPool>(m_device, m_maxSets, m_poolFlags, m_poolSizes);
+    DescriptorPool::Builder& DescriptorPool::Builder::SetName(const std::string& name) {
+        m_name = name;
+        return *this;
     }
 
-    DescriptorPool::DescriptorPool(Device& deviceRef, uint32_t maxSets, VkDescriptorPoolCreateFlags poolFlags,
+    std::unique_ptr<DescriptorPool> DescriptorPool::Builder::build() const {
+        return std::make_unique<DescriptorPool>(m_device, m_name, m_maxSets, m_poolFlags, m_poolSizes);
+    }
+
+    DescriptorPool::DescriptorPool(Device& deviceRef, const std::string& name, uint32_t maxSets, VkDescriptorPoolCreateFlags poolFlags,
                                    const std::vector<VkDescriptorPoolSize>& poolSizes): m_device{deviceRef} {
         VkDescriptorPoolCreateInfo descriptorPoolInfo{};
         descriptorPoolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
@@ -31,13 +38,19 @@ namespace womp {
         descriptorPoolInfo.maxSets = maxSets;
         descriptorPoolInfo.flags = poolFlags;
 
-        if (vkCreateDescriptorPool(m_device.GetVkDevice(), &descriptorPoolInfo, nullptr, &m_descriptorPool) != VK_SUCCESS) {
+        if (vkCreateDescriptorPool(m_device.GetVkbDevice(), &descriptorPoolInfo, nullptr, &m_descriptorPool) != VK_SUCCESS) {
             throw std::runtime_error("failed to create descriptor pool!");
         }
+
+        DebugLabel::SetObjectName(
+            reinterpret_cast<uint64_t>(m_descriptorPool),
+            VK_OBJECT_TYPE_DESCRIPTOR_POOL,
+            name.c_str()
+        );
     }
 
     DescriptorPool::~DescriptorPool() {
-        vkDestroyDescriptorPool(m_device.GetVkDevice(), m_descriptorPool, nullptr);
+        vkDestroyDescriptorPool(m_device.GetVkbDevice(), m_descriptorPool, nullptr);
     }
 
     bool DescriptorPool::allocateDescriptor(VkDescriptorSetLayout descriptorSetLayout, VkDescriptorSet& descriptor) const {
@@ -49,7 +62,7 @@ namespace womp {
 
 
         //Could overflow actually, well fix it in prod
-        const auto result = vkAllocateDescriptorSets(m_device.GetVkDevice(), &allocInfo, &descriptor);
+        const auto result = vkAllocateDescriptorSets(m_device.GetVkbDevice(), &allocInfo, &descriptor);
         if (result == VK_ERROR_OUT_OF_POOL_MEMORY) {
             throw std::runtime_error("Descriptor pool out of memory");
         }
@@ -58,7 +71,7 @@ namespace womp {
 
     void DescriptorPool::freeDescriptors(const std::vector<VkDescriptorSet>& descriptors) const {
         vkFreeDescriptorSets(
-            m_device.GetVkDevice(),
+            m_device.GetVkbDevice(),
             m_descriptorPool,
             static_cast<uint32_t>(descriptors.size()),
             descriptors.data()
@@ -66,6 +79,6 @@ namespace womp {
     }
 
     void DescriptorPool::resetPool() const {
-        vkResetDescriptorPool(m_device.GetVkDevice(), m_descriptorPool, 0);
+        vkResetDescriptorPool(m_device.GetVkbDevice(), m_descriptorPool, 0);
     }
 }

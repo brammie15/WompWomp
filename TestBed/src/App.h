@@ -4,6 +4,7 @@
 #include <memory>
 
 #include <womp/Womp.h>
+#include "DeltaTime.h"
 
 
 class App {
@@ -26,6 +27,7 @@ private:
     std::unique_ptr<womp::WompRenderer> m_wompRenderer{};
 
     womp::TextureHandle m_textureHandle{};
+    womp::TextureHandle m_textHandle{};
 };
 
 

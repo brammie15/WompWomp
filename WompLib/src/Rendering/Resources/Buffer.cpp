@@ -1,5 +1,8 @@
 #include "Buffer.h"
 
+#include "Image.h"
+#include "Rendering/DebugLabel.h"
+
 namespace womp {
     Buffer::Buffer(Device& deviceRef, VkDeviceSize size, VkBufferUsageFlags usageFlags, VmaMemoryUsage memoryUsage, bool mappable): m_device{deviceRef} {
         VmaAllocationCreateInfo allocInfo{};
@@ -63,6 +66,44 @@ namespace womp {
         vkCmdCopyBuffer(commandBuffer, m_buffer, dstBuffer->getBuffer(), 1, &copyRegion);
 
         m_device.endSingleTimeCommands(commandBuffer);
+    }
+
+    void Buffer::copyToImage(Image& dstImage, VkExtent2D size) const {
+        const VkCommandBuffer commandBuffer = m_device.beginSingleTimeCommands();
+        this->copyToImage(commandBuffer, dstImage, size);
+        m_device.endSingleTimeCommands(commandBuffer);
+    }
+
+    void Buffer::copyToImage(VkCommandBuffer commandBuffer, Image& dstImage, VkExtent2D size) const {
+        VkBufferImageCopy region{};
+        region.bufferOffset = 0;
+        region.bufferRowLength = 0;
+        region.bufferImageHeight = 0;
+        region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+        region.imageSubresource.mipLevel = 0;
+        region.imageSubresource.baseArrayLayer = 0;
+        region.imageSubresource.layerCount = 1;
+        region.imageOffset = {0, 0, 0};
+        region.imageExtent = {
+            size.width,
+            size.height,
+            1
+        };
+        vkCmdCopyBufferToImage(
+            commandBuffer,
+            m_buffer,
+            dstImage.getImage(),
+            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+            1,
+            &region
+        );
+    }
+
+    void Buffer::SetName(const std::string& name) const {
+        DebugLabel::NameBuffer(m_buffer, name);
+        if (m_allocation) {
+            DebugLabel::NameAllocation(m_allocation, name);
+        }
     }
 
     void Buffer::createBuffer(VkDeviceSize size, VkBufferUsageFlags usageFlags, VmaMemoryUsage memoryUsage, bool mappable) {
