@@ -1,15 +1,9 @@
 #ifndef DEVICE_H
 #define DEVICE_H
 
-#include <womp/Window.h>
-#include "VkBootstrap.h"
+#include "Core/Window.h"
 
-#define VMA_DEBUG_LOGGING 1             // Logs every allocation/deallocation
-#define VMA_DEBUG_INITIALIZE_ALLOCATIONS 1 // Fills new allocations with a pattern
-#define VMA_DEBUG_MARGIN 16             // Adds margin before/after allocations
-#define VMA_DEBUG_DETECT_CORRUPTION 1   // Detects buffer overruns/underruns
-
-#include <vk_mem_alloc.h>
+#include "Core/Profiling.h"
 
 namespace womp {
 
@@ -20,15 +14,14 @@ namespace womp {
 
         vkb::Device& GetVkbDevice() { return m_device; }
         [[nodiscard]] VkDevice GetVkDevice() const { return m_device.device; }
-
-        [[nodiscard]] VkFormat FindSupportedFormat(const std::vector<VkFormat>& candidates, VkImageTiling tiling, VkFormatFeatureFlags features) const;
+        [[nodiscard]] VkPhysicalDevice GetPhysicalDevice() const { return m_physicalDevice.physical_device; }
+        [[nodiscard]] VkQueue GetGraphicsQueue() const { return m_graphicsQueue; }
 
         [[nodiscard]] VkCommandPool getCommandPool() const { return m_commandPool; }
         [[nodiscard]] VmaAllocator getAllocator() const { return m_allocator; }
+        [[nodiscard]] TracyVkCtx getTracyContext() const { return m_tracyContext; }
 
-        void TransitionImageLayout(VkImage image, VkFormat format, VkImageLayout oldLayout, VkImageLayout newLayout, uint32_t mipLevels);
-
-        VkCommandBuffer beginSingleTimeCommands() const;
+        [[nodiscard]] VkCommandBuffer beginSingleTimeCommands() const;
 
         void endSingleTimeCommands(VkCommandBuffer commandBuffer) const;
 
@@ -36,6 +29,7 @@ namespace womp {
         void CreateDevice();
         void CreateVma();
         void CreateCommandPool();
+        void CreateTracyContext();
 
         vkb::Instance m_instance{};
         vkb::Device m_device{};
@@ -48,10 +42,10 @@ namespace womp {
 
         VkCommandPool m_commandPool{};
 
+        TracyVkCtx m_tracyContext{};
+
         womp::Window& m_window;
     };
 }
-
-
 
 #endif //DEVICE_H

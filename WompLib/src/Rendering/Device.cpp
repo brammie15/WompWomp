@@ -2,24 +2,26 @@
 
 #include <iostream>
 
-#define VMA_IMPLEMENTATION
-#include <fstream>
-#include <vk_mem_alloc.h>
+#include <VulkanLoader.h>
 
 #include "DebugLabel.h"
+#include "util.h"
 
-namespace womp {
-    PFN_vkCmdBeginRenderingKHR vkCmdBeginRenderingKHR = nullptr;
-    PFN_vkCmdEndRenderingKHR vkCmdEndRenderingKHR = nullptr;
-}
+#include <fstream>
 
 womp::Device::Device(womp::Window& window) : m_window(window) {
     CreateDevice();
     CreateVma();
     CreateCommandPool();
+    CreateTracyContext();
 }
 
 womp::Device::~Device() {
+    if (m_tracyContext) {
+        TracyVkDestroy(m_tracyContext);
+        m_tracyContext = nullptr;
+    }
+
     char* statsString;
     vmaBuildStatsString(m_allocator, &statsString, VK_TRUE);  // VK_TRUE = detailed
 
@@ -39,51 +41,6 @@ womp::Device::~Device() {
     vkb::destroy_surface(m_instance, m_surface);
     vkb::destroy_device(m_device);
     vkb::destroy_instance(m_instance);
-}
-
-VkFormat womp::Device::FindSupportedFormat(const std::vector<VkFormat>& candidates, VkImageTiling tiling, VkFormatFeatureFlags features) const {
-    for (const VkFormat format: candidates) {
-        VkFormatProperties props;
-        vkGetPhysicalDeviceFormatProperties(m_physicalDevice, format, &props);
-
-        if (tiling == VK_IMAGE_TILING_LINEAR && (props.linearTilingFeatures & features) == features) {
-            return format;
-        } else if (
-            tiling == VK_IMAGE_TILING_OPTIMAL && (props.optimalTilingFeatures & features) == features) {
-            return format;
-        }
-    }
-    throw std::runtime_error("failed to find supported format!");
-}
-
-void womp::Device::TransitionImageLayout(VkImage image, VkFormat format, VkImageLayout oldLayout, VkImageLayout newLayout, uint32_t mipLevels) {
-    const VkCommandBuffer commandBuffer = beginSingleTimeCommands();
-    VkImageMemoryBarrier barrier{};
-    barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-    barrier.oldLayout = oldLayout;
-    barrier.newLayout = newLayout;
-    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barrier.image = image;
-    barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-    barrier.subresourceRange.baseMipLevel = 0;
-    barrier.subresourceRange.levelCount = mipLevels;
-    barrier.subresourceRange.baseArrayLayer = 0;
-    barrier.subresourceRange.layerCount = 1;
-    barrier.srcAccessMask = 0;
-    barrier.dstAccessMask = 0;
-
-    vkCmdPipelineBarrier(
-        commandBuffer,
-        VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
-        VK_PIPELINE_STAGE_TRANSFER_BIT,
-        0,
-        0, nullptr,
-        0, nullptr,
-        1, &barrier
-    );
-
-    endSingleTimeCommands(commandBuffer);
 }
 
 VkCommandBuffer womp::Device::beginSingleTimeCommands() const {
@@ -119,13 +76,13 @@ void womp::Device::endSingleTimeCommands(VkCommandBuffer commandBuffer) const {
 }
 
 void womp::Device::CreateDevice() {
+    VK_CHECK(volkInitialize());
+
     vkb::InstanceBuilder builder;
     auto inst_ret = builder
     .set_app_name("Dingus")
     .request_validation_layers()
     .use_default_debug_messenger()
-    .enable_extension(VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME)
-    .enable_extension(VK_KHR_SURFACE_EXTENSION_NAME)
     .require_api_version(1,3)
     .set_minimum_instance_version(1, 3)
     .build();
@@ -136,14 +93,24 @@ void womp::Device::CreateDevice() {
 
     m_instance = inst_ret.value();
 
+    volkLoadInstance(m_instance);
+
     m_surface = m_window.createVulkanSurface(m_instance.instance);
 
-    VkPhysicalDeviceFeatures device_features{};
-    device_features.samplerAnisotropy = VK_TRUE;
-
-    VkPhysicalDeviceDynamicRenderingFeaturesKHR dynamic_rendering_features{};
-    dynamic_rendering_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES_KHR;
-    dynamic_rendering_features.dynamicRendering = VK_TRUE;
+    constexpr auto features12 = VkPhysicalDeviceVulkan12Features{
+        .descriptorIndexing = true,
+        .shaderSampledImageArrayNonUniformIndexing = true,
+        .descriptorBindingSampledImageUpdateAfterBind = true,
+        .descriptorBindingUpdateUnusedWhilePending = true,
+        .descriptorBindingPartiallyBound = true,
+        .runtimeDescriptorArray = true,
+        .bufferDeviceAddress = true,
+    };
+    constexpr auto features13 = VkPhysicalDeviceVulkan13Features{
+        .shaderDemoteToHelperInvocation = true, // `discard` compiles to demote with SPIR-V 1.6
+        .synchronization2 = true,
+        .dynamicRendering = true,
+    };
 
 
     vkb::PhysicalDeviceSelector selector{ m_instance };
@@ -151,10 +118,9 @@ void womp::Device::CreateDevice() {
         .set_minimum_version(1, 3)
         .set_surface(m_surface)
         .require_present(true)
-        .set_required_features(device_features)
-        .add_required_extension_features(dynamic_rendering_features)
+        .set_required_features_12(features12)
+        .set_required_features_13(features13)
         .prefer_gpu_device_type(vkb::PreferredDeviceType::discrete)
-        .add_required_extension(VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME)
         .select();
 
     if (!phys_ret) {
@@ -165,8 +131,6 @@ void womp::Device::CreateDevice() {
 
     vkb::DeviceBuilder device_builder{ phys_ret.value() };
 
-
-
     auto dev_ret = device_builder.build();
     if (!dev_ret) {
         std::cerr << "Failed to create Vulkan device: " << dev_ret.error().message() << std::endl;
@@ -174,36 +138,55 @@ void womp::Device::CreateDevice() {
 
     m_device = std::move(dev_ret.value());
 
+    volkLoadDevice(m_device.device);
+
     auto graphics_queue_ret = m_device.get_queue (vkb::QueueType::graphics);
     if (!graphics_queue_ret) {
         std::cerr << "Failed to get graphics queue. Error: " << graphics_queue_ret.error().message() << "\n";
     }
     m_graphicsQueue = graphics_queue_ret.value();
 
-    //
-    //
-    // vkCmdBeginRenderingKHR = reinterpret_cast<PFN_vkCmdBeginRenderingKHR>(vkGetDeviceProcAddr(m_device, "vkCmdBeginRenderingKHR"));
-    // vkCmdEndRenderingKHR   = reinterpret_cast<PFN_vkCmdEndRenderingKHR>(vkGetDeviceProcAddr(m_device, "vkCmdEndRenderingKHR"));
-    //
-    // if (!vkCmdBeginRenderingKHR || !vkCmdEndRenderingKHR) {
-    //     throw std::runtime_error("Failed to load VK_KHR_dynamic_rendering function pointers.");
-    // }
-
     DebugLabel::Init(this);
 }
 
 void womp::Device::CreateVma() {
-    VmaAllocatorCreateInfo allocatorInfo = {};
-    allocatorInfo.physicalDevice = m_physicalDevice;
-    allocatorInfo.device = m_device;
-    allocatorInfo.instance = m_instance;
-    allocatorInfo.physicalDevice = m_device.physical_device;
-    allocatorInfo.vulkanApiVersion = VK_API_VERSION_1_3;
+    VmaVulkanFunctions vmaFunctions{};
+    vmaFunctions.vkGetInstanceProcAddr               = vkGetInstanceProcAddr;
+    vmaFunctions.vkGetDeviceProcAddr                 = vkGetDeviceProcAddr;
+    vmaFunctions.vkGetPhysicalDeviceProperties       = vkGetPhysicalDeviceProperties;
+    vmaFunctions.vkGetPhysicalDeviceMemoryProperties = vkGetPhysicalDeviceMemoryProperties;
+    vmaFunctions.vkAllocateMemory                    = vkAllocateMemory;
+    vmaFunctions.vkFreeMemory                        = vkFreeMemory;
+    vmaFunctions.vkMapMemory                         = vkMapMemory;
+    vmaFunctions.vkUnmapMemory                       = vkUnmapMemory;
+    vmaFunctions.vkFlushMappedMemoryRanges           = vkFlushMappedMemoryRanges;
+    vmaFunctions.vkInvalidateMappedMemoryRanges      = vkInvalidateMappedMemoryRanges;
+    vmaFunctions.vkBindBufferMemory                  = vkBindBufferMemory;
+    vmaFunctions.vkBindImageMemory                   = vkBindImageMemory;
+    vmaFunctions.vkGetBufferMemoryRequirements       = vkGetBufferMemoryRequirements;
+    vmaFunctions.vkGetImageMemoryRequirements        = vkGetImageMemoryRequirements;
+    vmaFunctions.vkCreateBuffer                      = vkCreateBuffer;
+    vmaFunctions.vkDestroyBuffer                     = vkDestroyBuffer;
+    vmaFunctions.vkCreateImage                       = vkCreateImage;
+    vmaFunctions.vkDestroyImage                      = vkDestroyImage;
+    vmaFunctions.vkCmdCopyBuffer                     = vkCmdCopyBuffer;
+    vmaFunctions.vkGetBufferMemoryRequirements2KHR   = vkGetBufferMemoryRequirements2;
+    vmaFunctions.vkGetImageMemoryRequirements2KHR    = vkGetImageMemoryRequirements2;
+    vmaFunctions.vkBindBufferMemory2KHR              = vkBindBufferMemory2;
+    vmaFunctions.vkBindImageMemory2KHR               = vkBindImageMemory2;
+    vmaFunctions.vkGetPhysicalDeviceMemoryProperties2KHR = vkGetPhysicalDeviceMemoryProperties2;
+    vmaFunctions.vkGetDeviceBufferMemoryRequirements = vkGetDeviceBufferMemoryRequirements;
+    vmaFunctions.vkGetDeviceImageMemoryRequirements  = vkGetDeviceImageMemoryRequirements;
 
+    VmaAllocatorCreateInfo allocatorInfo{};
+    allocatorInfo.instance          = m_instance.instance;
+    allocatorInfo.physicalDevice    = m_physicalDevice.physical_device;
+    allocatorInfo.device            = m_device.device;
+    allocatorInfo.vulkanApiVersion  = VK_API_VERSION_1_3;
+    allocatorInfo.flags             = VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT;
+    allocatorInfo.pVulkanFunctions  = &vmaFunctions;
 
-    if (vmaCreateAllocator(&allocatorInfo, &m_allocator) != VK_SUCCESS) {
-        throw std::runtime_error("failed to create VMA allocator!");
-    }
+    VK_CHECK(vmaCreateAllocator(&allocatorInfo, &m_allocator));
 }
 
 void womp::Device::CreateCommandPool() {
@@ -217,4 +200,24 @@ void womp::Device::CreateCommandPool() {
     if (vkCreateCommandPool(m_device.device, &poolInfo, nullptr, &m_commandPool) != VK_SUCCESS) {
         throw std::runtime_error("failed to create command pool!");
     }
+}
+
+void womp::Device::CreateTracyContext() {
+#ifdef TRACY_ENABLE
+    const VkCommandBufferAllocateInfo allocInfo{
+        .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
+        .commandPool = m_commandPool,
+        .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
+        .commandBufferCount = 1,
+    };
+    VkCommandBuffer cmd{};
+    VK_CHECK(vkAllocateCommandBuffers(m_device.device, &allocInfo, &cmd));
+
+    m_tracyContext = TracyVkContext(m_instance.instance, m_physicalDevice.physical_device, m_device.device,
+                                    m_graphicsQueue, cmd, vkGetInstanceProcAddr, vkGetDeviceProcAddr);
+    constexpr char name[] = "Graphics queue";
+    TracyVkContextName(m_tracyContext, name, sizeof(name) - 1);
+
+    vkFreeCommandBuffers(m_device.device, m_commandPool, 1, &cmd);
+#endif
 }

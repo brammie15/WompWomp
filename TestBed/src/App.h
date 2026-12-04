@@ -2,8 +2,10 @@
 #define APP_H
 #include <cstdint>
 #include <memory>
+#include <string>
+#include <vector>
 
-#include <womp/Womp.h>
+#include <Womp.h>
 #include "DeltaTime.h"
 
 
@@ -27,7 +29,10 @@ private:
     std::unique_ptr<womp::WompRenderer> m_wompRenderer{};
 
     womp::TextureHandle m_textureHandle{};
-    womp::TextureHandle m_textHandle{};
+    womp::TextureHandle m_errorHandle{};
+    womp::TextureHandle m_catHandle{};
+
+    womp::FontHandle m_font{};
 };
 
 

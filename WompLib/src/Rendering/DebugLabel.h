@@ -3,12 +3,16 @@
 
 #include <mutex>
 #include <string>
-#include <vulkan/vulkan.h>
 
-#include <glm/vec4.hpp>
+#include <VulkanLoader.h>
+
+#if __has_include(<glm/glm.hpp>)
+#include <glm/glm.hpp>
+#else
+#include <glm.hpp>
+#endif
 
 #include "Device.h"
-#include "vk_mem_alloc.h"
 
 class DebugLabel {
 public:
