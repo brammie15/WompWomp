@@ -5,7 +5,7 @@
 #include <VulkanLoader.h>
 
 #include "DebugLabel.h"
-#include "util.h"
+#include "Util.h"
 
 #include <fstream>
 

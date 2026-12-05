@@ -1,6 +1,7 @@
 #ifndef BINDLESSSETMANAGER_H
 #define BINDLESSSETMANAGER_H
 
+#include <cstdint>
 #include <vector>
 
 #include <VulkanLoader.h>
