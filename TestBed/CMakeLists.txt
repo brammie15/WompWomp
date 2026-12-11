@@ -34,3 +34,14 @@ add_dependencies(TestBed CopyResources)
 
 # Set startup project in VS
 set_property(DIRECTORY ${CMAKE_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT TestBed)
+
+# Packaging, see WompLib/Cmake/Package.cmake
+install(TARGETS TestBed RUNTIME DESTINATION bin COMPONENT TestBed)
+install(DIRECTORY "${RESOURCE_SRC_DIR}" DESTINATION . COMPONENT TestBed
+        FILE_PERMISSIONS OWNER_READ OWNER_WRITE GROUP_READ WORLD_READ)
+if(MSVC)
+    # Puts the Visual C++ runtime next to the exe, so nobody has to install it
+    set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION bin)
+    set(CMAKE_INSTALL_SYSTEM_RUNTIME_COMPONENT TestBed)
+    include(InstallRequiredSystemLibraries)
+endif()

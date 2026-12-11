@@ -68,7 +68,7 @@ LinkTracy(${LIBRARY_NAME} PUBLIC)
 
 
 # === Shader Compilation ===
-find_program(GLSL_VALIDATOR glslangValidator REQUIRED)
+find_program(GLSL_VALIDATOR NAMES glslangValidator glslang REQUIRED)
 
 set(SHADER_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/shaders")
 set(SHADER_BIN_DIR "${CMAKE_CURRENT_BINARY_DIR}/compiled_shaders")
@@ -129,7 +129,9 @@ foreach(SPV ${SPIRV_BINARY_FILES})
 endforeach()
 
 add_custom_target(EmbedShaders DEPENDS ${EMBEDDED_SHADER_HEADERS})
+add_dependencies(EmbedShaders CompileShaders) # or Visual Studio compiles the shaders twice, at the same time
 add_dependencies(${LIBRARY_NAME} EmbedShaders)
 
 target_include_directories(${LIBRARY_NAME} PRIVATE ${SHADER_EMBED_DIR})
 
+include(${CMAKE_CURRENT_SOURCE_DIR}/Cmake/Package.cmake)

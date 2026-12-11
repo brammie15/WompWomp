@@ -1,0 +1,125 @@
+name: Build
+
+# Every push to main and every pull request builds. Pushing a tag like v1.0.0 also
+# publishes a GitHub release with the packages attached.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x64
+            os: ubuntu-24.04
+            archive: tar.gz
+            # Vulkan_INCLUDE_DIR: Ubuntu's own headers are too old for vk-bootstrap
+            # The C++ runtime goes into the exe, so it runs on distros with an older one
+            cmake_args: -DVulkan_INCLUDE_DIR="$PWD/vulkan-headers/include" -DCMAKE_EXE_LINKER_FLAGS="-static-libgcc -static-libstdc++"
+          - name: windows-x64
+            os: windows-2025
+            archive: zip
+            cmake_args: ""
+    defaults:
+      run:
+        shell: bash
+    env:
+      VULKAN_SDK_VERSION: 1.4.363.1 # Windows
+      VULKAN_HEADERS_VERSION: 1.4.363.0 # Linux
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            glslang-tools libvulkan-dev libwayland-dev libxkbcommon-dev xorg-dev
+          git clone --depth 1 --branch "vulkan-sdk-$VULKAN_HEADERS_VERSION" https://github.com/KhronosGroup/Vulkan-Headers vulkan-headers
+
+      - name: Install the Vulkan SDK (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $version = $env:VULKAN_SDK_VERSION
+          $installer = "$env:RUNNER_TEMP\vulkan-sdk.exe"
+          curl.exe --fail --location --retry 3 --output $installer "https://sdk.lunarg.com/sdk/download/$version/windows/vulkansdk-windows-X64-$version.exe"
+          if ($LASTEXITCODE -ne 0) { throw "Downloading the Vulkan SDK failed" }
+          $root = "C:\VulkanSDK\$version"
+          $install = Start-Process $installer -Wait -PassThru -ArgumentList "--root", $root, "--accept-licenses", "--default-answer", "--confirm-command", "install"
+          if ($install.ExitCode -ne 0) { throw "Installing the Vulkan SDK failed" }
+          "VULKAN_SDK=$root" >> $env:GITHUB_ENV
+          "$root\Bin" >> $env:GITHUB_PATH
+
+      # FT_DISABLE_*: FreeType would otherwise link whatever the CI machine has installed
+      - name: Configure
+        run: >
+          cmake -S . -B build
+          -DCMAKE_BUILD_TYPE=Release
+          -DWOMP_ENABLE_TRACY=OFF
+          -DFT_DISABLE_ZLIB=ON
+          -DFT_DISABLE_BZIP2=ON
+          -DFT_DISABLE_PNG=ON
+          -DFT_DISABLE_HARFBUZZ=ON
+          -DFT_DISABLE_BROTLI=ON
+          ${{ matrix.cmake_args }}
+
+      - name: Build
+        run: cmake --build build --config Release --parallel 4 --target TestBed WompLibBundle
+
+      - name: Package
+        run: |
+          mkdir packages && cd packages
+          for component in WompLib TestBed; do
+            folder="$component-${{ matrix.name }}"
+            cmake --install ../build --config Release --component "$component" --prefix "$PWD/$folder"
+            if [ "${{ matrix.archive }}" = zip ]; then
+              cmake -E tar cf "$folder.zip" --format=zip "$folder"
+            else
+              cmake -E tar czf "$folder.tar.gz" "$folder"
+            fi
+          done
+
+      - name: Test the library package
+        run: |
+          cmake -S .github/package-test -B package-test-build -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="$PWD/packages/WompLib-${{ matrix.name }}"
+          cmake --build package-test-build --config Release
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: packages/*.${{ matrix.archive }}
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: packages
+          merge-multiple: true
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" packages/* --verify-tag --title "$TAG" --generate-notes
