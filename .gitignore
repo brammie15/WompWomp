@@ -1,2 +1,4 @@
 .idea
 compiled_shaders
+.cmake/**
+cmake-**

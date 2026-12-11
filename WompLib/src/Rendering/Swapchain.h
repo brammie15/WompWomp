@@ -13,7 +13,9 @@ namespace womp {
     public:
         static constexpr int MAX_FRAMES_IN_FLIGHT = 2;
 
-        explicit Swapchain(Device& deviceRef, VkExtent2D windowExtent, Swapchain* previous = nullptr);
+        // vsync: FIFO (wait for the monitor's refresh). Off: MAILBOX (uncapped, no tearing),
+        // else IMMEDIATE (uncapped, may tear), else FIFO, which every driver supports.
+        Swapchain(Device& deviceRef, VkExtent2D windowExtent, bool vsync, Swapchain* previous = nullptr);
         ~Swapchain();
 
         Swapchain(const Swapchain&) = delete;
@@ -24,6 +26,8 @@ namespace womp {
         [[nodiscard]] VkFormat GetSwapChainImageFormat() const { return m_swapchain.image_format; }
         [[nodiscard]] uint32_t GetWidth() const { return m_swapchain.extent.width; }
         [[nodiscard]] uint32_t GetHeight() const { return m_swapchain.extent.height; }
+        // What the driver actually gave us, may differ from what was asked for
+        [[nodiscard]] VkPresentModeKHR GetPresentMode() const { return m_swapchain.present_mode; }
 
         [[nodiscard]] VkImageView GetImageView(int index) const {
             return m_swapChainImages[index]->GetImageView();

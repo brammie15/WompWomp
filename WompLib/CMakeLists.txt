@@ -14,6 +14,7 @@ set(SOURCE_FILES
         ${SRC_DIR}/volk_impl.cpp
 
         ${SRC_DIR}/Core/Window.cpp ${SRC_DIR}/Core/Window.h
+        ${SRC_DIR}/Core/Input.cpp ${SRC_DIR}/Core/Input.h
         ${SRC_DIR}/Core/WompMath.h
         ${SRC_DIR}/Core/Profiling.h
 

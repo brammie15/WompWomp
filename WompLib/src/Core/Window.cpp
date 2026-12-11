@@ -5,7 +5,7 @@
 #include <stdexcept>
 
 namespace womp {
-    Window::Window(int w, int h, const std::string& title): m_width(w), m_height(h), m_mousePosition(-1, -1) {
+    Window::Window(int w, int h, const std::string& title): m_width(w), m_height(h) {
         if (!glfwInit()) {
             throw std::runtime_error("Failed to initialize GLFW");
         }
@@ -21,6 +21,11 @@ namespace womp {
         glfwSetWindowUserPointer(m_window, this);
         glfwSetFramebufferSizeCallback(m_window, framebufferResizeCallback);
         glfwSetCursorPosCallback(m_window, cursorPosCallback);
+        glfwSetKeyCallback(m_window, keyCallback);
+        glfwSetMouseButtonCallback(m_window, mouseButtonCallback);
+        glfwSetScrollCallback(m_window, scrollCallback);
+        glfwSetCharCallback(m_window, charCallback);
+        glfwSetWindowFocusCallback(m_window, focusCallback);
     }
 
     Window::~Window() {
@@ -39,8 +44,31 @@ namespace womp {
     void Window::cursorPosCallback(GLFWwindow* window, double xpos, double ypos)
     {
         const auto self = static_cast<Window*>(glfwGetWindowUserPointer(window));
-        self->m_mousePosition.x = xpos;
-        self->m_mousePosition.y = self->m_height - ypos;
+        // GLFW is top-left/y down, drawing is bottom-left/y up
+        self->m_input.onCursor({static_cast<float>(xpos), static_cast<float>(self->m_height - ypos)});
+    }
+
+    void Window::keyCallback(GLFWwindow* window, int key, int /*scancode*/, int action, int /*mods*/) {
+        static_cast<Window*>(glfwGetWindowUserPointer(window))->m_input.onKey(key, action);
+    }
+
+    void Window::mouseButtonCallback(GLFWwindow* window, int button, int action, int /*mods*/) {
+        static_cast<Window*>(glfwGetWindowUserPointer(window))->m_input.onMouseButton(button, action);
+    }
+
+    void Window::scrollCallback(GLFWwindow* window, double xoffset, double yoffset) {
+        static_cast<Window*>(glfwGetWindowUserPointer(window))->m_input.onScroll(
+            {static_cast<float>(xoffset), static_cast<float>(yoffset)});
+    }
+
+    void Window::charCallback(GLFWwindow* window, unsigned int codepoint) {
+        static_cast<Window*>(glfwGetWindowUserPointer(window))->m_input.onChar(codepoint);
+    }
+
+    void Window::focusCallback(GLFWwindow* window, int focused) {
+        if (!focused) {
+            static_cast<Window*>(glfwGetWindowUserPointer(window))->m_input.onFocusLost();
+        }
     }
 
     bool Window::shouldClose() const {
@@ -48,6 +76,7 @@ namespace womp {
     }
 
     void Window::pollEvents() {
+        m_input.beginFrame();
         glfwPollEvents();
     }
 

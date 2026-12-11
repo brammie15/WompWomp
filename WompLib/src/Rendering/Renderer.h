@@ -12,7 +12,7 @@
 namespace womp {
     class Renderer {
     public:
-        explicit Renderer(Window& windowRef);
+        explicit Renderer(Window& windowRef, bool vsync = true);
         ~Renderer();
 
         Renderer(const Renderer&) = delete;
@@ -34,6 +34,10 @@ namespace womp {
         void beginSwapChainRenderPass(VkCommandBuffer commandBuffer) const;
         void endSwapChainRenderPass(VkCommandBuffer commandBuffer) const;
 
+        // Takes effect at the next BeginFrame, which rebuilds the swapchain
+        void setVSync(bool enabled);
+        [[nodiscard]] bool isVSync() const { return m_vsync; }
+
     private:
         [[nodiscard]] VkCommandBuffer getCurrentCommandBuffer() const { return m_commandBuffers[m_currentFrameIndex]; }
         [[nodiscard]] Image& getCurrentImage() const { return m_swapChain->GetImage(static_cast<int>(m_currentImageIndex)); }
@@ -51,6 +55,8 @@ namespace womp {
         uint32_t m_currentImageIndex{};
         int m_currentFrameIndex{0};
         bool m_isFrameStarted{false};
+        bool m_vsync{true};
+        bool m_swapchainDirty{false};
     };
 }
 

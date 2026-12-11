@@ -7,15 +7,22 @@
 #include "Core/Profiling.h"
 
 namespace womp {
-    Swapchain::Swapchain(Device& deviceRef, VkExtent2D windowExtent, Swapchain* previous)
+    Swapchain::Swapchain(Device& deviceRef, VkExtent2D windowExtent, bool vsync, Swapchain* previous)
         : m_device(deviceRef) {
 
         vkb::SwapchainBuilder builder{m_device.GetVkbDevice()};
         builder
             .set_desired_extent(windowExtent.width, windowExtent.height)
             .set_desired_format(VkSurfaceFormatKHR{VK_FORMAT_B8G8R8A8_SRGB, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR})
-            .set_desired_present_mode(VK_PRESENT_MODE_MAILBOX_KHR)
             .add_image_usage_flags(VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT);
+
+        if (vsync) {
+            builder.set_desired_present_mode(VK_PRESENT_MODE_FIFO_KHR);
+        } else {
+            builder.set_desired_present_mode(VK_PRESENT_MODE_MAILBOX_KHR)
+                   .add_fallback_present_mode(VK_PRESENT_MODE_IMMEDIATE_KHR)
+                   .add_fallback_present_mode(VK_PRESENT_MODE_FIFO_KHR);
+        }
 
         if (previous && previous->m_swapchain != VK_NULL_HANDLE) {
             builder.set_old_swapchain(previous->m_swapchain);

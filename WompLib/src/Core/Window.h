@@ -9,24 +9,29 @@
 
 #include "glm/vec2.hpp"
 
+#include "Core/Input.h"
 
-namespace womp
-{
-    class Window
-    {
+
+namespace womp {
+    class Window {
     public:
-        Window(int width, int height, const std::string& title);
+        Window(int width, int height, const std::string &title);
+
         ~Window();
 
-        Window(const Window&) = delete;
-        Window& operator=(const Window&) = delete;
+        Window(const Window &) = delete;
 
-        [[nodiscard]] GLFWwindow* getGLFWwindow() const { return m_window; }
+        Window &operator=(const Window &) = delete;
+
+        [[nodiscard]] GLFWwindow *getGLFWwindow() const { return m_window; }
         [[nodiscard]] int getWidth() const { return m_width; }
         [[nodiscard]] int getHeight() const { return m_height; }
+        [[nodiscard]] glm::vec2 getSize() const { return glm::vec2{m_width, m_height};}
+
         [[nodiscard]] bool shouldClose() const;
 
-        [[nodiscard]] glm::vec2 getMousePosition() const { return m_mousePosition; };
+        [[nodiscard]] const Input &getInput() const { return m_input; }
+        [[nodiscard]] glm::vec2 getMousePosition() const { return m_input.getMousePosition(); }
 
         VkSurfaceKHR createVulkanSurface(VkInstance instance) const;
 
@@ -36,15 +41,26 @@ namespace womp
         void pollEvents();
 
     private:
-        static void framebufferResizeCallback(GLFWwindow* window, int width, int height);
-        static void cursorPosCallback(GLFWwindow* window, double xpos, double ypos);
+        static void framebufferResizeCallback(GLFWwindow *window, int width, int height);
 
-        GLFWwindow* m_window = nullptr;
+        static void cursorPosCallback(GLFWwindow *window, double xpos, double ypos);
+
+        static void keyCallback(GLFWwindow *window, int key, int scancode, int action, int mods);
+
+        static void mouseButtonCallback(GLFWwindow *window, int button, int action, int mods);
+
+        static void scrollCallback(GLFWwindow *window, double xoffset, double yoffset);
+
+        static void charCallback(GLFWwindow *window, unsigned int codepoint);
+
+        static void focusCallback(GLFWwindow *window, int focused);
+
+        GLFWwindow *m_window = nullptr;
         int m_width = 0;
         int m_height = 0;
         bool m_framebufferResized = false;
 
-        glm::vec2 m_mousePosition{};
+        Input m_input{};
     };
 }
 

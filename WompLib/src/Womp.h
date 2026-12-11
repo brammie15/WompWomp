@@ -2,6 +2,7 @@
 #define WOMP_H
 
 #include <Core/Window.h>
+#include <Core/Input.h>
 #include <Core/WompMath.h>
 
 // Rendering system

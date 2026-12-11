@@ -6,10 +6,10 @@
 #include "DebugLabel.h"
 #include "Core/Profiling.h"
 
-womp::Renderer::Renderer(Window& windowRef) : m_window{windowRef} {
+womp::Renderer::Renderer(Window& windowRef, bool vsync) : m_window{windowRef}, m_vsync{vsync} {
     m_device = std::make_unique<Device>(windowRef);
     const VkExtent2D extent{static_cast<uint32_t>(m_window.getWidth()), static_cast<uint32_t>(m_window.getHeight())};
-    m_swapChain = std::make_unique<Swapchain>(*m_device, extent);
+    m_swapChain = std::make_unique<Swapchain>(*m_device, extent, m_vsync);
     createCommandBuffers();
 }
 
@@ -22,6 +22,10 @@ womp::Renderer::~Renderer() {
 VkCommandBuffer womp::Renderer::BeginFrame() {
     ZoneScopedN("Renderer::BeginFrame");
     assert(!m_isFrameStarted && "BeginFrame called while a frame is already in progress");
+
+    if (m_swapchainDirty) {
+        recreateSwapChain();
+    }
 
     const auto result = m_swapChain->acquireNextImage(&m_currentImageIndex);
     if (result == VK_ERROR_OUT_OF_DATE_KHR) {
@@ -155,5 +159,13 @@ void womp::Renderer::recreateSwapChain() {
 
     vkDeviceWaitIdle(m_device->GetVkDevice());
     m_swapChain = std::make_unique<Swapchain>(*m_device,
-        VkExtent2D{static_cast<uint32_t>(width), static_cast<uint32_t>(height)}, m_swapChain.get());
+        VkExtent2D{static_cast<uint32_t>(width), static_cast<uint32_t>(height)}, m_vsync, m_swapChain.get());
+    m_swapchainDirty = false;
+}
+
+void womp::Renderer::setVSync(bool enabled) {
+    if (enabled != m_vsync) {
+        m_vsync = enabled;
+        m_swapchainDirty = true;
+    }
 }

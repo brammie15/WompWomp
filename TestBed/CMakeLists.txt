@@ -3,16 +3,24 @@ set(SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 set(SOURCE_FILES
     ${SRC_DIR}/main.cpp
-    ${SRC_DIR}/App.h  ${SRC_DIR}/App.cpp
+    ${SRC_DIR}/TestBed.h ${SRC_DIR}/TestBed.cpp
+    ${SRC_DIR}/App.h
+
+    ${SRC_DIR}/Apps/SpritesApp.h ${SRC_DIR}/Apps/SpritesApp.cpp
+    ${SRC_DIR}/Apps/RectsApp.h ${SRC_DIR}/Apps/RectsApp.cpp
+    ${SRC_DIR}/Apps/TextApp.h ${SRC_DIR}/Apps/TextApp.cpp
+    ${SRC_DIR}/Apps/InputApp.h ${SRC_DIR}/Apps/InputApp.cpp
+    ${SRC_DIR}/Apps/ParticlesApp.h ${SRC_DIR}/Apps/ParticlesApp.cpp
 
     ${SRC_DIR}/DeltaTime.h ${SRC_DIR}/DeltaTime.cpp
+    ${SRC_DIR}/ParticleSystem.cpp ${SRC_DIR}/ParticleSystem.h
 )
 
 add_executable(TestBed ${SOURCE_FILES})
 
 target_link_libraries(TestBed PRIVATE WompLib)
 
-target_include_directories(TestBed PRIVATE ${CMAKE_SOURCE_DIR}/WompLib/src)
+target_include_directories(TestBed PRIVATE ${SRC_DIR} ${CMAKE_SOURCE_DIR}/WompLib/src)
 
 # Resource Copying
 set(RESOURCE_SRC_DIR "${CMAKE_SOURCE_DIR}/resources")

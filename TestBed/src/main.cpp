@@ -1,12 +1,12 @@
 #include <iostream>
 
-#include "App.h"
+#include "TestBed.h"
 
 int main() {
-    App app{};
+    TestBed testBed{};
 
     try {
-        app.run();
+        testBed.run();
     } catch (const std::exception &e) {
         std::cerr << e.what() << std::endl;
 

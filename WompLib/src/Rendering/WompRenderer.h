@@ -29,9 +29,17 @@ namespace womp {
 
     constexpr TextureHandle INVALID_TEXTURE_HANDLE = 0;
 
+    // Mirrors the image inside its destination rect; the rect itself doesn't move
+    enum class Flip : uint32_t {
+        None = 0,
+        Horizontal = 1 << 0, // left <-> right, e.g. a character facing the other way
+        Vertical = 1 << 1,   // top <-> bottom
+        Both = Horizontal | Vertical,
+    };
+
     class WompRenderer {
     public:
-        explicit WompRenderer(Window& windowRef);
+        explicit WompRenderer(Window& windowRef, bool vsync = true);
         ~WompRenderer();
 
         WompRenderer(const WompRenderer&) = delete;
@@ -39,13 +47,17 @@ namespace womp {
 
         // Texture stuff
         void drawTexture(TextureHandle image, WP_Rect srcRect, WP_Rect dstRect, glm::vec4 color = glm::vec4(1.0f));
-        void drawTexture(TextureHandle image, WP_Rect srcRect, WP_Rect dstRect, float rotation, glm::vec4 color = glm::vec4(1.0f));
+        void drawTexture(TextureHandle image, WP_Rect srcRect, WP_Rect dstRect, float rotation, glm::vec4 color = glm::vec4(1.0f), Flip flip = Flip::None);
         void drawTexture(TextureHandle image, glm::vec2 position, glm::vec2 size, glm::vec4 color = glm::vec4(1.0f));
+        void drawTexture(TextureHandle image, glm::vec2 position, glm::vec2 size, Flip flip, glm::vec4 color = glm::vec4(1.0f));
         void drawTexture(TextureHandle image, glm::vec2 postion);
         TextureHandle createTexture(const std::string& filepath);
         TextureHandle createTexture(glm::vec2 size, const void* pixelData);
         glm::vec2 getTextureSize(TextureHandle handle) const;
         void destroyTexture(TextureHandle handle);
+
+        // Plain filled rect, rotation is in radians around its centre
+        void drawRect(WP_Rect dst, glm::vec4 color, float rotation = 0.0f);
 
         FontHandle createFont(const std::string& filepath, int fontSize = 16);
 
@@ -54,6 +66,11 @@ namespace womp {
 
         void render();
         void waitIdle() const;
+
+        // On: frame rate capped to the monitor, no tearing. Off: as fast as possible.
+        // Changing it rebuilds the swapchain before the next frame.
+        void setVSync(bool enabled) { m_renderer->setVSync(enabled); }
+        [[nodiscard]] bool isVSync() const { return m_renderer->isVSync(); }
 
     private:
         // Mirrors Sprite in sprite.glsl (std430)
@@ -109,6 +126,10 @@ namespace womp {
         std::vector<Sprite> m_frameSprites{};
 
         std::unique_ptr<Image> m_fallbackImage;
+
+        // 1x1 white, so a plain rect is just a sprite tinted with its color
+        std::unique_ptr<Image> m_whiteImage;
+        uint32_t m_whiteBindlessId{0};
 
         std::unordered_map<TextureHandle, Texture> m_textures{};
         TextureHandle m_nextHandle = 1;

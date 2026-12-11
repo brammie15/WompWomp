@@ -17,8 +17,8 @@ namespace {
         VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
 }
 
-womp::WompRenderer::WompRenderer(Window& windowRef) {
-    m_renderer = std::make_unique<Renderer>(windowRef);
+womp::WompRenderer::WompRenderer(Window& windowRef, bool vsync) {
+    m_renderer = std::make_unique<Renderer>(windowRef, vsync);
     m_device = &m_renderer->getDevice();
 
     m_bindless.init(m_device->GetVkDevice(), m_device->GetPhysicalDevice());
@@ -28,6 +28,13 @@ womp::WompRenderer::WompRenderer(Window& windowRef) {
         m_fallbackImage = std::make_unique<Image>(*m_device, VkExtent2D{1, 1}, VK_FORMAT_R8G8B8A8_SRGB, &magenta);
         m_fallbackImage->setName("WompRenderer Fallback Image");
         m_bindless.setFallbackImage(m_fallbackImage->GetImageView());
+    }
+
+    {
+        constexpr uint32_t white = 0xFFFFFFFF;
+        m_whiteImage = std::make_unique<Image>(*m_device, VkExtent2D{1, 1}, VK_FORMAT_R8G8B8A8_SRGB, &white);
+        m_whiteImage->setName("WompRenderer White Image");
+        m_whiteBindlessId = m_bindless.addImage(m_whiteImage->GetImageView());
     }
 
     {
@@ -71,6 +78,7 @@ womp::WompRenderer::~WompRenderer() {
 
     m_bindless.cleanup();
     m_fallbackImage.reset();
+    m_whiteImage.reset();
     m_renderer.reset();
 }
 
@@ -126,7 +134,7 @@ void womp::WompRenderer::drawTexture(TextureHandle image, WP_Rect srcRect, WP_Re
     drawTexture(image, srcRect, dstRect, 0.0f, color);
 }
 
-void womp::WompRenderer::drawTexture(TextureHandle image, WP_Rect srcRect, WP_Rect dstRect, float rotation, glm::vec4 color) {
+void womp::WompRenderer::drawTexture(TextureHandle image, WP_Rect srcRect, WP_Rect dstRect, float rotation, glm::vec4 color, Flip flip) {
     const auto it = m_textures.find(image);
     if (it == m_textures.end()) {
         std::cerr << "Texture with handle " << image << " not found!" << std::endl;
@@ -143,6 +151,18 @@ void womp::WompRenderer::drawTexture(TextureHandle image, WP_Rect srcRect, WP_Re
         srcUV.w /= tex.size.y;
     } else {
         srcUV = glm::vec4(0, 0, 1, 1);
+    }
+
+    // The shader computes uv = offset + corner * size, so starting at the far edge with a
+    // negative size samples the source rect backwards
+    const auto flipBits = static_cast<uint32_t>(flip);
+    if (flipBits & static_cast<uint32_t>(Flip::Horizontal)) {
+        srcUV.x += srcUV.z;
+        srcUV.z = -srcUV.z;
+    }
+    if (flipBits & static_cast<uint32_t>(Flip::Vertical)) {
+        srcUV.y += srcUV.w;
+        srcUV.w = -srcUV.w;
     }
 
     m_frameSprites.push_back(Sprite{
@@ -162,11 +182,29 @@ void womp::WompRenderer::drawTexture(TextureHandle image, glm::vec2 position, gl
     drawTexture(image, srcRect, dstRect, color);
 }
 
+void womp::WompRenderer::drawTexture(TextureHandle image, glm::vec2 position, glm::vec2 size, Flip flip, glm::vec4 color) {
+    const glm::vec2 textureSize = getTextureSize(image);
+    const WP_Rect srcRect{0, 0, textureSize.x, textureSize.y};
+    const WP_Rect dstRect{position.x, position.y, size.x, size.y};
+    drawTexture(image, srcRect, dstRect, 0.0f, color, flip);
+}
+
 void womp::WompRenderer::drawTexture(TextureHandle image, glm::vec2 postion) {
     const glm::vec2 textureSize = getTextureSize(image);
     const WP_Rect srcRect{0, 0, textureSize.x, textureSize.y};
     const WP_Rect dstRect{postion.x, postion.y, textureSize.x, textureSize.y};
     drawTexture(image, srcRect, dstRect);
+}
+
+void womp::WompRenderer::drawRect(WP_Rect dst, glm::vec4 color, float rotation) {
+    m_frameSprites.push_back(Sprite{
+        .uvRect = {0.0f, 0.0f, 1.0f, 1.0f},
+        .dstRect = dst.toVec4(),
+        .color = color,
+        .rotation = rotation,
+        .textureId = m_whiteBindlessId,
+        .samplerId = BindlessSetManager::NearestSamplerId,
+    });
 }
 
 const womp::Font* womp::WompRenderer::findFont(FontHandle font) const {
